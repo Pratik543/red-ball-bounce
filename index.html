@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Red Ball Bounce</title>
+<meta name="description" content="A five-level Breakout cabinet in a single file. Mouse or arrow keys, Space to launch, no install.">
+<style>
+/* ============================================================
+   RED BALL BOUNCE — the cabinet
+   Every visual is authored in code: the marquee wordmark is
+   drawn as vector letterforms, the sound is synthesised, and
+   nothing is fetched over the network.
+   ============================================================ */
+
+:root{
+  /* the room the cabinet stands in */
+  --room:#0a0908;
+  --room-hi:#1a1512;
+
+  /* cabinet: black laminate with a plywood edge */
+  --cab:#131211;
+  --ply:#9a7a4e;
+
+  /* chrome t-molding */
+  --chrome-hi:#e9edf0;
+  --chrome:#a2a8ad;
+  --chrome-mid:#6f757a;
+  --chrome-lo:#33373b;
+
+  /* printed legends */
+  --bone:#e9e3d6;
+  --bone-dim:#9d968a;
+
+  /* marquee film, backlit */
+  --film-hi:#fbeacb;
+  --film:#f0d3a4;
+  --film-lo:#d9ad6e;
+  --print-red:#c02a1a;
+  --print-red-dk:#7d1a0f;
+  --print-yellow:#f0bd2c;
+
+  /* the game's LED */
+  --led:#ff9d24;
+
+  --grotesk:"Helvetica Neue",Helvetica,Arial,"Segoe UI",system-ui,sans-serif;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:radial-gradient(130% 90% at 50% 6%, var(--room-hi) 0%, var(--room) 48%, #050403 100%);
+  color:var(--bone);
+  font-family:var(--grotesk);
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* the floor the cabinet stands on */
+body::after{
+  content:"";
+  position:fixed; left:0; right:0; bottom:0; height:24vh;
+  background:linear-gradient(to bottom, transparent, rgba(0,0,0,.5) 58%, rgba(0,0,0,.72));
+  pointer-events:none;
+}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ============================================================
+   CABINET
+   ============================================================ */
+.cabinet{
+  /* the whole machine always fits the viewport: 1.92 = its own height / width */
+  --cw:min(94vw, calc((100dvh - 26px) / 1.92));
+  position:relative;
+  width:var(--cw);
+  /* without this a grid item floors at min-content and the legend pushes the
+     whole cabinet wider than the viewport */
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  border-radius:calc(var(--cw) * .012);
+  background:var(--cab);
+  box-shadow:
+    0 0 0 1px #000,
+    calc(var(--cw) * .012) 0 0 calc(var(--cw) * .01) rgba(0,0,0,.9),
+    calc(var(--cw) * -.012) 0 0 calc(var(--cw) * .01) rgba(0,0,0,.9),
+    0 calc(var(--cw) * .09) calc(var(--cw) * .17) rgba(0,0,0,.85),
+    0 calc(var(--cw) * .01) calc(var(--cw) * .06) rgba(255,150,60,.08);
+}
+/* the cut edge of the board the cabinet is built from */
+.cabinet::before{
+  content:"";
+  position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  box-shadow:inset 0 0 0 calc(var(--cw) * .006) rgba(154,120,74,.45);
+}
+
+/* ============================================================
+   MARQUEE — backlit film in a retainer
+   ============================================================ */
+.marquee{
+  position:relative;
+  min-width:0;
+  height:calc(var(--cw) * .195);
+  margin:calc(var(--cw) * .022) calc(var(--cw) * .022) 0;
+  border-radius:calc(var(--cw) * .008);
+  background:radial-gradient(115% 200% at 50% 42%, var(--film-hi) 0%, var(--film) 42%, var(--film-lo) 78%, #b07b3c 100%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:calc(var(--cw) * .012);
+  overflow:hidden;
+  box-shadow:
+    inset 0 0 calc(var(--cw) * .05) rgba(90,40,0,.55),
+    inset 0 calc(var(--cw) * -.012) calc(var(--cw) * .022) rgba(70,30,0,.45),
+    inset 0 0 0 1px rgba(60,25,0,.35),
+    0 0 calc(var(--cw) * .07) rgba(255,170,80,.26);
+}
+/* the tube behind the film: brighter at the top, like a real fixture */
+.marquee::before{
+  content:"";
+  position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 26%, rgba(120,50,0,.13) 100%);
+}
+.wordmark{position:relative;width:88%;height:auto;display:block;min-width:0}
+.wordmark{fill:none;stroke-width:26;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:2}
+.wordmark .ink{stroke:var(--print-red)}
+.wordmark .reg{stroke:var(--print-red-dk);opacity:.30;transform:translate(4px,5px)}
+.wordmark .key{stroke:var(--print-yellow);opacity:.85;transform:translate(-3px,2px)}
+
+.marquee .model{
+  position:relative;
+  font-size:calc(var(--cw) * .0195);
+  letter-spacing:.34em; text-indent:.34em;
+  font-weight:700; color:#331704; text-transform:uppercase;
+}
+
+/* ============================================================
+   BEZEL + SMOKED GLASS
+   ============================================================ */
+.bezel{
+  position:relative;
+  min-width:0;
+  margin:calc(var(--cw) * .022);
+  margin-bottom:calc(var(--cw) * .012);
+  padding:calc(var(--cw) * .034);
+  border-radius:calc(var(--cw) * .022);
+  background:linear-gradient(180deg, #2b2d30 0%, #17181a 46%, #101112 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), inset 0 calc(var(--cw) * -.008) calc(var(--cw) * .014) rgba(0,0,0,.7);
+}
+/* chrome t-molding running around the glass */
+.bezel::before{
+  content:"";
+  position:absolute;
+  inset:calc(var(--cw) * .017);
+  border-radius:calc(var(--cw) * .013);
+  padding:calc(var(--cw) * .007);
+  background:linear-gradient(150deg, var(--chrome-hi) 0%, var(--chrome) 18%, var(--chrome-lo) 38%, var(--chrome-mid) 55%, var(--chrome-hi) 72%, var(--chrome-lo) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events:none;
+}
+
+.glass{
+  position:relative;
+  width:100%;
+  aspect-ratio:3 / 4;
+  border-radius:calc(var(--cw) * .009);
+  overflow:hidden;
+  background:#07070a;
+  box-shadow:inset 0 0 calc(var(--cw) * .05) rgba(0,0,0,.95), inset 0 0 0 1px rgba(0,0,0,.9);
+  cursor:none;
+}
+.glass canvas{display:block;width:100%;height:100%;filter:saturate(.96) contrast(1.05)}
+.smoke{position:absolute;inset:0;pointer-events:none;background:rgba(9,9,13,.26)}
+/* the tube's line structure — a property of the CRT, not a filter */
+.tube{
+  position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.20) 0 1px, rgba(0,0,0,0) 1px 3px);
+  mix-blend-mode:multiply; opacity:.7;
+}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(125% 105% at 50% 44%, rgba(0,0,0,0) 42%, rgba(0,0,0,.62) 100%)}
+/* the room, reflected — soft and off-axis, so it reads as glass, not a light leak */
+.sheen{
+  position:absolute;inset:-30%;pointer-events:none;
+  background:linear-gradient(97deg, rgba(255,255,255,0) 30%, rgba(255,238,214,.022) 42%, rgba(255,244,228,.052) 50%, rgba(255,238,214,.022) 58%, rgba(255,255,255,0) 70%);
+}
+/* the top lip catching the marquee light */
+.lip{position:absolute;left:0;right:0;top:0;height:14%;pointer-events:none;background:linear-gradient(180deg, rgba(255,215,160,.11), rgba(255,255,255,0))}
+
+/* ============================================================
+   CONTROL PANEL
+   ============================================================ */
+.panel{
+  position:relative;
+  min-width:0;
+  height:calc(var(--cw) * .25);
+  margin:0 calc(var(--cw) * .022);
+  border-radius:calc(var(--cw) * .012);
+  background:linear-gradient(180deg, #17161a 0%, #0d0c0e 55%, #0a090b 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), inset 0 calc(var(--cw) * -.006) calc(var(--cw) * .012) rgba(0,0,0,.8);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:calc(var(--cw) * .026) calc(var(--cw) * .03);
+  gap:calc(var(--cw) * .016);
+  overflow:hidden;
+}
+/* a screen-print registration hairline across the panel */
+.panel::after{content:"";position:absolute;left:0;right:0;top:52%;height:1px;background:rgba(233,227,214,.055)}
+
+.legend{display:flex;flex-direction:column;gap:calc(var(--cw) * .011);flex:1 1 auto;min-width:0;overflow:hidden}
+.legend .row{display:flex;align-items:center;gap:calc(var(--cw) * .012);font-size:calc(var(--cw) * .0195);line-height:1;min-width:0}
+.legend .k{
+  font-weight:700;letter-spacing:.16em;color:var(--bone-dim);
+  flex:0 0 calc(var(--cw) * .185); text-transform:uppercase;
+}
+.legend .v{display:flex;align-items:center;flex-wrap:wrap;gap:calc(var(--cw) * .008);font-weight:600;letter-spacing:.06em;color:var(--bone);text-transform:uppercase;min-width:0}
+.legend .v em{font-style:normal;color:var(--bone-dim);font-weight:500;font-size:.86em;letter-spacing:.1em}
+.legend .v .word{white-space:nowrap}
+
+/* keycaps, drawn rather than typed */
+.key{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:calc(var(--cw) * .028);
+  min-width:calc(var(--cw) * .028);
+  padding:0 calc(var(--cw) * .007);
+  border-radius:calc(var(--cw) * .005);
+  background:linear-gradient(180deg,#e9e3d6 0%,#c8c1b2 62%,#a9a294 100%);
+  box-shadow:0 calc(var(--cw) * .0022) 0 #5f5a51, 0 1px 2px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.75);
+  color:#15130f; font-size:calc(var(--cw) * .0175); font-weight:700; line-height:1; letter-spacing:.08em;
+  flex:0 0 auto;
+}
+.key svg{width:calc(var(--cw) * .021);height:calc(var(--cw) * .021);display:block}
+.key svg path{stroke:#15130f;stroke-width:3.1;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- buttons ---- */
+.controls{display:flex;align-items:center;gap:calc(var(--cw) * .022);flex:0 0 auto}
+.btn{
+  position:relative;font-family:inherit;border:0;padding:0;margin:0;background:transparent;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:calc(var(--cw) * .009);
+  -webkit-tap-highlight-color:transparent;
+}
+.btn .cap{
+  display:grid;place-items:center;border-radius:50%;
+  background:linear-gradient(180deg,#3a3c40,#191a1c);
+  box-shadow:0 0 0 1px #000, inset 0 1px 0 rgba(255,255,255,.14), 0 calc(var(--cw) * .006) calc(var(--cw) * .01) rgba(0,0,0,.75);
+  transition:transform .06s ease;
+}
+.btn .cap i{
+  display:block;border-radius:50%;
+  background:linear-gradient(180deg,#e8553c 0%,#c02a1a 48%,#8d1a0e 100%);
+  box-shadow:inset 0 calc(var(--cw) * .004) calc(var(--cw) * .006) rgba(255,255,255,.45), inset 0 calc(var(--cw) * -.004) calc(var(--cw) * .007) rgba(0,0,0,.5);
+}
+.btn:active .cap{transform:translateY(calc(var(--cw) * .005))}
+.btn:active .cap i{box-shadow:inset 0 calc(var(--cw) * .005) calc(var(--cw) * .01) rgba(0,0,0,.55)}
+.btn .label{font-size:calc(var(--cw) * .0165);letter-spacing:.2em;text-indent:.2em;font-weight:700;color:var(--bone-dim);text-transform:uppercase}
+.btn:focus-visible{outline:none}
+.btn:focus-visible .cap{box-shadow:0 0 0 1px #000, 0 0 0 calc(var(--cw) * .006) var(--led), 0 0 calc(var(--cw) * .03) rgba(255,157,36,.6)}
+
+.btn.start .cap{width:calc(var(--cw) * .105);height:calc(var(--cw) * .105)}
+.btn.start .cap i{width:calc(var(--cw) * .074);height:calc(var(--cw) * .074)}
+.btn.hold .cap{width:calc(var(--cw) * .066);height:calc(var(--cw) * .066)}
+.btn.hold .cap i{width:calc(var(--cw) * .044);height:calc(var(--cw) * .044);background:linear-gradient(180deg,#8f9298 0%,#5c6066 48%,#3a3d42 100%)}
+.btn.hold .cap i svg{width:100%;height:100%;display:block}
+
+/* the START lamp breathes while the machine waits for a player */
+.cabinet.attract .btn.start .cap i{animation:startlamp 2.1s ease-in-out infinite}
+@keyframes startlamp{
+  0%,100%{box-shadow:inset 0 calc(var(--cw) * .004) calc(var(--cw) * .006) rgba(255,255,255,.45), 0 0 0 rgba(255,90,50,0)}
+  50%    {box-shadow:inset 0 calc(var(--cw) * .004) calc(var(--cw) * .006) rgba(255,255,255,.5),  0 0 calc(var(--cw) * .045) rgba(255,90,50,.85)}
+}
+/* on hold, the panel says so through the lamp, not a badge on the glass */
+.cabinet.hold .btn.hold .cap i{background:linear-gradient(180deg,#ffd98a 0%,#e0891f 48%,#8a4a08 100%)}
+.cabinet.hold .btn.hold .label{color:var(--led)}
+.cabinet.hold .marquee{filter:saturate(.72) brightness(.86)}
+
+/* ---- volume fader ---- */
+.fader{display:flex;flex-direction:column;align-items:center;gap:calc(var(--cw) * .009);flex:0 0 auto}
+.fader .label{font-size:calc(var(--cw) * .0165);letter-spacing:.2em;text-indent:.2em;font-weight:700;color:var(--bone-dim);text-transform:uppercase}
+.fader .slot{
+  position:relative;
+  width:calc(var(--cw) * .052);height:calc(var(--cw) * .115);
+  border-radius:calc(var(--cw) * .008);
+  background:linear-gradient(90deg,#000 0%,#1a1a1c 30%,#101011 70%,#000 100%);
+  box-shadow:inset 0 0 calc(var(--cw) * .012) rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.05);
+  display:grid;place-items:center;
+}
+.fader input{
+  -webkit-appearance:none;appearance:none;
+  writing-mode:vertical-lr; direction:rtl;
+  width:calc(var(--cw) * .052);height:calc(var(--cw) * .115);
+  margin:0;background:transparent;cursor:grab;position:relative;z-index:2;
+}
+.fader input:active{cursor:grabbing}
+.fader input::-webkit-slider-runnable-track{width:calc(var(--cw) * .012);height:100%;background:linear-gradient(90deg,#000,#2a2a2c,#000);border-radius:2px;margin:0 auto}
+.fader input::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:calc(var(--cw) * .046);height:calc(var(--cw) * .022);
+  margin-left:calc(var(--cw) * -.017);
+  border-radius:calc(var(--cw) * .004);
+  background:linear-gradient(180deg,#e8ebee 0%,#a2a8ad 38%,#5d6266 62%,#2c2f32 100%);
+  box-shadow:0 1px 2px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.7);
+}
+.fader input::-moz-range-track{width:calc(var(--cw) * .012);height:100%;background:#1a1a1c;border-radius:2px}
+.fader input::-moz-range-thumb{
+  width:calc(var(--cw) * .046);height:calc(var(--cw) * .022);border:0;
+  border-radius:calc(var(--cw) * .004);
+  background:linear-gradient(180deg,#e8ebee,#5d6266 60%,#2c2f32);
+  box-shadow:0 1px 2px rgba(0,0,0,.9);
+}
+.fader input:focus-visible{outline:none}
+.fader .slot:has(input:focus-visible){box-shadow:0 0 0 calc(var(--cw) * .005) var(--led), inset 0 0 calc(var(--cw) * .012) rgba(0,0,0,.95)}
+
+/* ============================================================
+   COIN DOOR
+   ============================================================ */
+.coindoor{
+  position:relative;
+  min-width:0;
+  height:calc(var(--cw) * .125);
+  margin:0 calc(var(--cw) * .022) calc(var(--cw) * .022);
+  border-radius:calc(var(--cw) * .01);
+  background:linear-gradient(180deg,#3c4045 0%,#282b2f 40%,#1b1e21 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(0,0,0,.6);
+  display:flex;align-items:center;justify-content:center;gap:calc(var(--cw) * .05);
+}
+.coindoor::after{content:"";position:absolute;inset:calc(var(--cw) * .008);border-radius:calc(var(--cw) * .007);border:1px solid rgba(255,255,255,.07);pointer-events:none}
+.slotpair{display:flex;flex-direction:column;align-items:center;gap:calc(var(--cw) * .005)}
+.coinslot{width:calc(var(--cw) * .012);height:calc(var(--cw) * .034);border-radius:calc(var(--cw) * .006);background:linear-gradient(180deg,#050505,#1a1a1c);box-shadow:inset 0 0 calc(var(--cw) * .005) rgba(0,0,0,1), 0 1px 0 rgba(255,255,255,.10)}
+.plate{
+  font-family:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,monospace;
+  font-size:calc(var(--cw) * .0165);
+  letter-spacing:.24em;text-indent:.24em;color:#efdfb4;text-transform:uppercase;
+  padding:calc(var(--cw) * .008) calc(var(--cw) * .018);
+  border-radius:calc(var(--cw) * .004);
+  background:linear-gradient(180deg,#4a3f28,#2a2417);
+  box-shadow:inset 0 1px 0 rgba(255,240,200,.35), 0 1px 2px rgba(0,0,0,.7);
+}
+.returnbtn{
+  width:calc(var(--cw) * .034);height:calc(var(--cw) * .034);border:0;padding:0;cursor:pointer;
+  border-radius:50%;
+  background:radial-gradient(circle at 34% 28%, #f0dcae, #b08b4a 55%, #6b5228 100%);
+  box-shadow:0 1px 3px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.55);
+}
+.returnbtn:active{transform:translateY(1px)}
+.returnbtn:focus-visible{outline:none;box-shadow:0 0 0 calc(var(--cw) * .005) var(--led), 0 1px 3px rgba(0,0,0,.85)}
+
+/* ============================================================
+   ADAPTATION
+   ============================================================ */
+@media (max-width:600px){
+  .cabinet{--cw:min(97vw, calc((100dvh - 16px) / 1.92))}
+}
+@media (max-height:560px){
+  .cabinet{--cw:min(70vw, calc((100dvh - 10px) / 1.92))}
+}
+@media (prefers-reduced-motion:reduce){
+  .cabinet.attract .btn.start .cap i{animation:none}
+  .btn .cap{transition:none}
+  .marquee{box-shadow:inset 0 0 calc(var(--cw) * .05) rgba(90,40,0,.55), inset 0 0 0 1px rgba(60,25,0,.35), 0 0 calc(var(--cw) * .03) rgba(255,170,80,.16)}
+}
+</style>
+</head>
+<body>
+
+<div class="cabinet attract" id="cabinet">
+
+  <!-- ================= MARQUEE ================= -->
+  <div class="marquee">
+    <svg class="wordmark" viewBox="0 0 1415 140" role="img" aria-label="Red Ball Bounce">
+      <!-- One letterform set, drawn on a shared grid: stems at x=13/66, cap line
+           y=28, waist y=70, baseline y=112. The three passes below reuse it. -->
+      <defs>
+        <g id="wm">
+          <g transform="translate(0,0)"><path d="M13,28 V112 M13,28 H45 A21,21 0 0 1 45,70 H13 M42,70 L66,112"/></g>
+          <g transform="translate(100,0)"><path d="M13,28 V112 M13,28 H66 M13,70 H56 M13,112 H66"/></g>
+          <g transform="translate(200,0)"><path d="M13,28 V112 M13,28 H38 A40,42 0 0 1 38,112 H13"/></g>
+          <g transform="translate(355,0)"><path d="M13,28 V112 M13,28 H43 A21,21 0 0 1 43,70 H13 M13,70 H45 A21,21 0 0 1 45,112 H13"/></g>
+          <g transform="translate(455,0)"><path d="M13,112 L39.5,28 L66,112 M23,83 H56"/></g>
+          <g transform="translate(559,0)"><path d="M13,28 V112 M13,112 H62"/></g>
+          <g transform="translate(651,0)"><path d="M13,28 V112 M13,112 H62"/></g>
+          <g transform="translate(793,0)"><path d="M13,28 V112 M13,28 H43 A21,21 0 0 1 43,70 H13 M13,70 H45 A21,21 0 0 1 45,112 H13"/></g>
+          <g transform="translate(893,0)"><ellipse cx="39.5" cy="70" rx="26.5" ry="42"/></g>
+          <g transform="translate(1001,0)"><path d="M13,28 V86 A26.5,26 0 0 0 66,86 V28"/></g>
+          <g transform="translate(1105,0)"><path d="M13,112 V28 L66,112 V28"/></g>
+          <g transform="translate(1209,0)"><path d="M56.5,37.8 A26.5,42 0 1 0 56.5,102.2"/></g>
+          <g transform="translate(1313,0)"><path d="M13,28 V112 M13,28 H66 M13,70 H56 M13,112 H66"/></g>
+        </g>
+      </defs>
+      <!-- three passes of the same lettering: registration shadow, yellow keyline, red ink -->
+      <use href="#wm" class="reg"/>
+      <use href="#wm" class="key"/>
+      <use href="#wm" class="ink"/>
+    </svg>
+    <div class="model">Model RBB-5 &nbsp;·&nbsp; Five Levels &nbsp;·&nbsp; Ser. 2026</div>
+  </div>
+
+  <!-- ================= SCREEN ================= -->
+  <div class="bezel">
+    <div class="glass" id="glass">
+      <canvas id="game" width="480" height="640" role="img" aria-label="Red Ball Bounce playfield"></canvas>
+      <div class="tube"></div>
+      <div class="smoke"></div>
+      <div class="vignette"></div>
+      <div class="sheen"></div>
+      <div class="lip"></div>
+    </div>
+  </div>
+
+  <!-- ================= CONTROL PANEL ================= -->
+  <div class="panel">
+    <div class="legend">
+      <div class="row">
+        <span class="k">Traverse</span>
+        <span class="v"><span class="key">Mouse</span><em>or</em><span class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 L7.5 12 L14.5 19 M7.5 12 H19"/></svg></span><span class="key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5 L16.5 12 L9.5 19 M16.5 12 H5"/></svg></span></span>
+      </div>
+      <div class="row">
+        <span class="k">Keys</span>
+        <span class="v"><span class="key">Space</span><em>release</em><span class="key">P</span><em>hold</em></span>
+      </div>
+      <div class="row">
+        <span class="k">Capsules</span>
+        <span class="v"><span class="word">Grow</span><span class="word">Slow</span><span class="word">Fire</span><span class="word">Life</span><span class="word">Shrink</span></span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn start" id="btnStart" type="button" aria-label="Start — begin a new game">
+        <span class="cap"><i></i></span>
+        <span class="label">Start</span>
+      </button>
+      <button class="btn hold" id="btnHold" type="button" aria-label="Hold — pause or resume">
+        <span class="cap"><i>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="6.4" y="5" width="3.6" height="14" rx="1.1" fill="#15171a"/>
+            <rect x="14" y="5" width="3.6" height="14" rx="1.1" fill="#15171a"/>
+          </svg>
+        </i></span>
+        <span class="label">Hold</span>
+      </button>
+      <div class="fader">
+        <div class="slot">
+          <input type="range" id="vol" min="0" max="100" value="62" step="1" aria-label="Volume">
+        </div>
+        <span class="label">Volume</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= COIN DOOR ================= -->
+  <div class="coindoor">
+    <div class="slotpair"><span class="coinslot"></span><span class="coinslot"></span></div>
+    <span class="plate">25&cent; Per Play</span>
+    <button class="returnbtn" id="btnReturn" type="button" aria-label="Coin return — reset the machine"></button>
+  </div>
+
+</div>
+
+<div class="sr" role="status" aria-live="polite" id="srstatus"></div>
+
+<script>
+"use strict";
+/* ==================================================================
+   RED BALL BOUNCE — a five-level Breakout cabinet.
+   No dependencies, no network, no asset files.
+   ================================================================== */
+
+const VW = 480, VH = 640;                 /* virtual playfield units */
+const cv  = document.getElementById('game');
+const ctx = cv.getContext('2d');
+
+const glassEl  = document.getElementById('glass');
+const cabEl    = document.getElementById('cabinet');
+const btnStart = document.getElementById('btnStart');
+const btnHold  = document.getElementById('btnHold');
+const btnRet   = document.getElementById('btnReturn');
+const volEl    = document.getElementById('vol');
+const srEl     = document.getElementById('srstatus');
+
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- spot inks, printed on the overlay ---------- */
+const INK = {
+  1:'#2f7fd0', 2:'#3f9e57', 3:'#e0a326',
+  4:'#d2452f', 5:'#8e5bc4', 6:'#e06a1f'
+};
+const STEEL = '#79818a';
+
+/* ---------- levels ----------
+   . empty | # unbreakable steel | 1-6 hits required */
+const LEVELS = [
+  { name:'OPENING SERVE', map:[
+    "..........",
+    "...1111...",
+    "..222222..",
+    ".33333333.",
+    "..........",
+    "..........",
+    "..........",
+    ".........."]},
+  { name:'THE LADDER', map:[
+    "..#....#..",
+    "..111111..",
+    "..222222..",
+    "..333333..",
+    "..444444..",
+    "..555555..",
+    "..........",
+    ".........."]},
+  { name:'THE GATE', map:[
+    "..........",
+    ".33....33.",
+    ".22....22.",
+    ".11....11.",
+    "..######..",
+    "..444444..",
+    "..........",
+    ".........."]},
+  { name:'PYRAMID', map:[
+    "..........",
+    "....55....",
+    "...4444...",
+    "..333333..",
+    ".22222222.",
+    "1111111111",
+    "..........",
+    ".........."]},
+  { name:'THE VAULT', map:[
+    "#..6666..#",
+    ".55555555.",
+    ".54444445.",
+    ".54322345.",
+    ".54444445.",
+    ".55555555.",
+    "..######..",
+    ".........."]}
+];
+
+/* ---------- capsules ---------- */
+const CAPS = {
+  G:{ grow:true,   ink:'#3f9e57', label:'GROW'   },
+  S:{ slow:true,   ink:'#2f7fd0', label:'SLOW'   },
+  F:{ fire:true,   ink:'#e06a1f', label:'FIRE'   },
+  E:{ life:true,   ink:'#e0a326', label:'LIFE'   },
+  X:{ shrink:true, ink:'#c0392b', label:'SHRINK' }
+};
+const CAP_ORDER = ['G','S','F','E','X'];
+
+/* ---------- playfield geometry ---------- */
+const COLS = 10, TILE_W = 44, TILE_H = 25, BRICK_W = 41, BRICK_H = 22;
+const OX = (VW - COLS * TILE_W) / 2, OY = 92;
+
+/* ---------- state ---------- */
+let state = 'attract';
+let score = 0, lives = 3, levelIdx = 0, best = 0;
+let bricks = [], items = [], parts = [], trail = [];
+let ball = null, paddle = null;
+let fireTimer = 0, slowTimer = 0;
+let shake = 0, flash = 0, tick = 0, cardTimer = 0;
+
+try{ best = +(localStorage.getItem('rbb.best') || 0) || 0; }catch(e){ best = 0; }
+
+/* ==================================================================
+   AUDIO — one small signal chain, opened on the first gesture
+   ================================================================== */
+let AC = null, master = null, muted = false;
+function audioInit(){
+  if(AC) return;
+  try{
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain();
+    master.gain.value = volEl.value / 100 * 0.5;
+    master.connect(AC.destination);
+  }catch(e){ AC = null; }
+}
+function tone(freq, dur, type, vol, slideTo){
+  if(!AC || muted) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'square';
+  o.frequency.setValueAtTime(freq, AC.currentTime);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), AC.currentTime + dur);
+  g.gain.setValueAtTime(.0001, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(vol == null ? .5 : vol, AC.currentTime + .006);
+  g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + dur);
+  o.connect(g); g.connect(master);
+  o.start(); o.stop(AC.currentTime + dur + .02);
+}
+const sfx = {
+  wall   (){ tone(210, .045, 'triangle', .22); },
+  paddle (v){ tone(300 + Math.min(180, Math.abs(v) * 260), .07, 'triangle', .34); },
+  brick  (hp, steel){ steel ? tone(150, .09, 'square', .30, 90) : tone(430 + hp * 95, .05, 'square', .26); },
+  broke  (){ tone(700, .06, 'square', .22); tone(1050, .07, 'square', .14); },
+  cap    (){ tone(760, .09, 'triangle', .30); setTimeout(() => tone(1180, .13, 'triangle', .26), 80); },
+  bad    (){ tone(190, .22, 'sawtooth', .30, 90); },
+  life   (){ tone(300, .5, 'sawtooth', .30, 70); },
+  level  (){ [520, 660, 790, 1050].forEach((f, i) => setTimeout(() => tone(f, .16, 'triangle', .30), i * 95)); },
+  over   (){ [420, 340, 270, 190].forEach((f, i) => setTimeout(() => tone(f, .30, 'square', .28), i * 160)); },
+  win    (){ [620, 780, 940, 1240, 1560].forEach((f, i) => setTimeout(() => tone(f, .22, 'triangle', .30), i * 130)); },
+  start  (){ tone(420, .07, 'square', .30); setTimeout(() => tone(640, .12, 'square', .26), 70); }
+};
+
+/* ==================================================================
+   FLOW
+   ================================================================== */
+function buildLevel(i){
+  const L = LEVELS[i];
+  bricks = []; items = []; parts = []; trail = [];
+  L.map.forEach((row, r) => {
+    for(let c = 0; c < COLS; c++){
+      const ch = row[c];
+      if(!ch || ch === '.') continue;
+      const solid = (ch === '#');
+      const hp = solid ? 99 : +ch;
+      bricks.push({
+        x: OX + c * TILE_W + (TILE_W - BRICK_W) / 2,
+        y: OY + r * TILE_H,
+        w: BRICK_W, h: BRICK_H,
+        hp, max: hp, solid, hit: 0, dead: false
+      });
+    }
+  });
+  paddle = { x: VW/2 - 44, y: VH - 62, w: 88, h: 13, target: null, vx: 0, lit: 0 };
+  resetBall();
+}
+function resetBall(){
+  ball = { x: paddle.x + paddle.w/2, y: paddle.y - 10, r: 7.5, dx: 0, dy: 0, stuck: true };
+}
+function launch(){
+  if(!ball || !ball.stuck) return;
+  const a = -Math.PI/2 + (Math.random() * .6 - .3);
+  ball.dx = Math.cos(a); ball.dy = Math.sin(a);
+  ball.stuck = false;
+  sfx.paddle(0);
+}
+function newGame(){
+  score = 0; lives = 3; levelIdx = 0;
+  fireTimer = slowTimer = 0; shake = flash = 0;
+  buildLevel(0);
+  state = 'ready';
+  cabEl.classList.remove('attract');
+  say('Level 1, ' + LEVELS[0].name + '. Press Space to launch.');
+  sfx.start();
+}
+function levelCleared(){
+  score += 500;
+  sfx.level();
+  if(levelIdx + 1 >= LEVELS.length){ win(); return; }
+  levelIdx++;
+  buildLevel(levelIdx);
+  fireTimer = slowTimer = 0;
+  state = 'card';
+  cardTimer = RM ? 1500 : 2300;
+  say('Level ' + (levelIdx + 1) + ', ' + LEVELS[levelIdx].name + '. Five hundred bonus.');
+}
+function gameOver(){
+  state = 'over'; saveBest(); sfx.over();
+  say('Game over. Score ' + score + '. Press Start to play again.');
+}
+function win(){
+  state = 'win'; saveBest(); sfx.win();
+  say('All levels cleared. Score ' + score + '. Press Start to play again.');
+}
+function saveBest(){
+  if(score > best){
+    best = score;
+    try{ localStorage.setItem('rbb.best', best); }catch(e){}
+  }
+}
+function say(msg){ srEl.textContent = msg; }
+
+/* ==================================================================
+   INPUT
+   ================================================================== */
+const keys = { left:false, right:false };
+
+function action(){
+  audioInit();
+  if(AC && AC.state === 'suspended') AC.resume();
+  if(state === 'attract' || state === 'over' || state === 'win'){ newGame(); return; }
+  if(state === 'card'){ cardTimer = 0; return; }
+  if(state === 'paused'){ state = ball.stuck ? 'ready' : 'playing'; cabEl.classList.remove('hold'); return; }
+  if(state === 'ready'){ launch(); state = 'playing'; return; }
+}
+function toggleHold(){
+  audioInit();
+  if(AC && AC.state === 'suspended') AC.resume();
+  if(state === 'playing' || state === 'ready'){
+    state = 'paused'; cabEl.classList.add('hold');
+    say('Game on hold. Press P to resume.');
+  }else if(state === 'paused'){
+    state = ball.stuck ? 'ready' : 'playing';
+    cabEl.classList.remove('hold');
+    say('Resumed.');
+  }
+}
+function resetMachine(){
+  audioInit();
+  saveBest();
+  score = 0; lives = 3; levelIdx = 0;
+  fireTimer = slowTimer = 0; shake = flash = 0;
+  buildLevel(0);
+  state = 'attract';
+  cabEl.classList.add('attract');
+  cabEl.classList.remove('hold');
+  say('Machine reset to attract mode.');
+}
+
+addEventListener('keydown', e => {
+  const k = e.key;
+  if(k === 'ArrowLeft'  || k === 'a' || k === 'A') keys.left  = true;
+  if(k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = true;
+  if(e.code === 'Space' || k === ' '){ e.preventDefault(); action(); }
+  if(k === 'p' || k === 'P'){ e.preventDefault(); toggleHold(); }
+});
+addEventListener('keyup', e => {
+  const k = e.key;
+  if(k === 'ArrowLeft'  || k === 'a' || k === 'A') keys.left  = false;
+  if(k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = false;
+});
+addEventListener('blur', () => { keys.left = keys.right = false; });
+
+function pointerX(clientX){
+  const r = glassEl.getBoundingClientRect();
+  return (clientX - r.left) / r.width * VW;
+}
+glassEl.addEventListener('mousemove', e => { if(paddle) paddle.target = pointerX(e.clientX); });
+glassEl.addEventListener('touchmove', e => {
+  if(paddle) paddle.target = pointerX(e.touches[0].clientX);
+  e.preventDefault();
+}, {passive:false});
+glassEl.addEventListener('touchstart', e => {
+  if(paddle) paddle.target = pointerX(e.touches[0].clientX);
+}, {passive:true});
+glassEl.addEventListener('mousedown', action);
+
+btnStart.addEventListener('click', action);
+btnHold.addEventListener('click', toggleHold);
+btnRet.addEventListener('click', resetMachine);
+volEl.addEventListener('input', () => {
+  if(master) master.gain.value = volEl.value / 100 * 0.5;
+  muted = (+volEl.value === 0);
+});
+
+/* ==================================================================
+   UPDATE
+   ================================================================== */
+function update(){
+  if(shake > 0) shake *= 0.82;
+  if(flash > 0) flash *= 0.86;
+
+  /* ---- paddle ---- */
+  const prevX = paddle.x;
+  if(paddle.target != null) paddle.x += (paddle.target - paddle.w/2 - paddle.x) * 0.34;
+  if(keys.left)  paddle.x -= 7.4;
+  if(keys.right) paddle.x += 7.4;
+  paddle.x = Math.max(6, Math.min(VW - paddle.w - 6, paddle.x));
+  paddle.vx = paddle.x - prevX;
+  if(paddle.lit > 0) paddle.lit--;
+
+  if(fireTimer > 0) fireTimer--;
+  if(slowTimer > 0) slowTimer--;
+
+  if(!ball) return;
+
+  /* ---- the ball waits on the paddle ---- */
+  if(ball.stuck){
+    ball.x = paddle.x + paddle.w/2;
+    ball.y = paddle.y - 10;
+    trail.length = 0;
+    return;
+  }
+
+  /* ---- speed target ---- */
+  const base = 4.9 + Math.min(2.1, levelIdx * 0.34 + score / 5200);
+  const spd  = slowTimer > 0 ? base * 0.66 : base;
+  const cur  = Math.hypot(ball.dx, ball.dy) || 1;
+  ball.dx = ball.dx / cur * spd;
+  ball.dy = ball.dy / cur * spd;
+
+  /* ---- sub-stepped motion, so speed can never tunnel a brick ---- */
+  const steps = Math.max(1, Math.ceil(spd / 3));
+  const sx = ball.dx / steps, sy = ball.dy / steps;
+  for(let s = 0; s < steps; s++){
+    ball.x += sx; ball.y += sy;
+    walls();
+    if(paddleCollide()) break;
+    if(brickCollide()) break;
+    if(ball.y > VH + 24){ ballLost(); return; }
+  }
+
+  trail.push({ x:ball.x, y:ball.y });
+  const maxTrail = RM ? 3 : 11;
+  while(trail.length > maxTrail) trail.shift();
+
+  /* ---- capsules ---- */
+  for(const it of items){
+    it.y += it.vy;
+    if(it.y + it.h >= paddle.y && it.y <= paddle.y + paddle.h + 4 &&
+       it.x > paddle.x - 12 && it.x < paddle.x + paddle.w + 12){
+      it.got = true;
+      applyCap(it.kind);
+    }
+  }
+  items = items.filter(i => !i.got && i.y < VH);
+
+  /* ---- printed debris ---- */
+  parts = parts.filter(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.vx *= 0.995;
+    p.life--; return p.life > 0;
+  });
+
+  if(!bricks.some(b => !b.solid)) levelCleared();
+}
+
+function walls(){
+  const r = ball.r, L = 6, R = VW - 6, T = 6;
+  if(ball.x - r < L){ ball.x = L + r;              ball.dx =  Math.abs(ball.dx); wallFx(); }
+  if(ball.x + r > R){ ball.x = R - r;              ball.dx = -Math.abs(ball.dx); wallFx(); }
+  if(ball.y - r < T){ ball.y = T + r;              ball.dy =  Math.abs(ball.dy); wallFx(); }
+}
+function wallFx(){ sfx.wall(); burst(ball.x, ball.y, '#6f7885', 3); }
+
+function paddleCollide(){
+  if(ball.dy <= 0) return false;
+  if(ball.y + ball.r < paddle.y) return false;
+  if(ball.y - ball.r > paddle.y + paddle.h + 6) return false;
+  if(ball.x < paddle.x - ball.r || ball.x > paddle.x + paddle.w + ball.r) return false;
+
+  const rel = (ball.x - (paddle.x + paddle.w/2)) / (paddle.w/2);
+  const ang = -Math.PI/2 + Math.max(-1, Math.min(1, rel)) * 1.06;
+
+  /* paddle english: a moving paddle drags the ball with it */
+  let dx = Math.cos(ang), dy = Math.sin(ang);
+  dx += paddle.vx * 0.035;
+  const m = Math.hypot(dx, dy) || 1;
+  dx /= m; dy /= m;
+
+  /* Keep the ball off both degenerate axes. A ball caught dead-centre by a
+     still paddle would otherwise return perfectly vertical (dx ~ 0) and, once
+     it had cleared a one-brick-wide column, would bounce up and down it
+     forever without ever being lost. Damps the mirror case too: a nearly
+     horizontal return that skims the wall line indefinitely. */
+  const MIN_DY = 0.34, MIN_DX = 0.16;
+  if(dy > -MIN_DY){
+    dy = -MIN_DY;
+    dx = Math.sign(dx || 1) * Math.sqrt(1 - dy * dy);
+  }
+  if(Math.abs(dx) < MIN_DX){
+    dx = Math.sign(dx || 1) * MIN_DX;
+    dy = -Math.sqrt(1 - dx * dx);
+  }
+
+  ball.dx = dx; ball.dy = dy;
+  ball.y = paddle.y - ball.r - 1;
+  paddle.lit = 9;
+  sfx.paddle(rel);
+  burst(ball.x, paddle.y, '#cfd6dc', 4);
+  return true;
+}
+
+function brickCollide(){
+  for(const b of bricks){
+    if(ball.x + ball.r <= b.x || ball.x - ball.r >= b.x + b.w) continue;
+    if(ball.y + ball.r <= b.y || ball.y - ball.r >= b.y + b.h) continue;
+
+    const ox = Math.min(ball.x + ball.r - b.x, b.x + b.w - (ball.x - ball.r));
+    const oy = Math.min(ball.y + ball.r - b.y, b.y + b.h - (ball.y - ball.r));
+    if(ox < oy){
+      ball.dx = -ball.dx;
+      ball.x += (ball.x < b.x + b.w/2) ? -ox : ox;
+    }else{
+      ball.dy = -ball.dy;
+      ball.y += (ball.y < b.y + b.h/2) ? -oy : oy;
+    }
+
+    b.hit = 6;
+    if(fireTimer > 0){
+      killBrick(b, true);
+    }else if(b.solid){
+      sfx.brick(0, true);
+      burst(ball.x, ball.y, STEEL, 5);
+      shake = Math.max(shake, 2.2);
+    }else{
+      b.hp--;
+      if(b.hp <= 0) killBrick(b, false);
+      else{
+        score += 25;
+        sfx.brick(b.hp, false);
+        burst(ball.x, ball.y, INK[b.max], 4);
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function killBrick(b, byFire){
+  b.dead = true;
+  if(b.solid){
+    score += 200;
+    burst(b.x + b.w/2, b.y + b.h/2, STEEL, 10);
+    shake = Math.max(shake, 3.4);
+  }else{
+    score += byFire ? 100 : 75;
+    burst(b.x + b.w/2, b.y + b.h/2, INK[b.max], 12);
+    shake = Math.max(shake, 1.7);
+    if(!byFire) sfx.broke();
+    maybeDrop(b.x + b.w/2, b.y + b.h/2);
+  }
+  bricks = bricks.filter(x => !x.dead);
+}
+
+function burst(x, y, ink, n){
+  if(RM) n = Math.max(2, n >> 1);
+  for(let i = 0; i < n; i++){
+    parts.push({
+      x, y,
+      vx:(Math.random() - .5) * 5.4, vy:(Math.random() - .5) * 5.4 - 1.2,
+      life: 22 + Math.random() * 14, max: 36, ink,
+      s: 1.5 + Math.random() * 2.2
+    });
+  }
+}
+function maybeDrop(x, y){
+  if(Math.random() > 0.20) return;
+  const kind = CAP_ORDER[Math.floor(Math.random() * CAP_ORDER.length)];
+  items.push({ x, y, w:28, h:15, vy:2.0, kind, got:false });
+}
+function applyCap(kind){
+  const c = CAPS[kind];
+  if(c.grow)   paddle.w = Math.min(152, paddle.w + 26);
+  if(c.shrink) paddle.w = Math.max(48,  paddle.w - 26);
+  if(c.slow)   slowTimer = 620;
+  if(c.fire)   fireTimer = 620;
+  if(c.life)   lives = Math.min(5, lives + 1);
+  score += 50;
+  (c.shrink ? sfx.bad : sfx.cap)();
+  flash = 0.5;
+}
+function ballLost(){
+  lives--;
+  sfx.life();
+  shake = 7;
+  burst(ball.x, VH - 12, '#d2452f', 16);
+  if(lives <= 0){ gameOver(); return; }
+  fireTimer = slowTimer = 0;
+  trail.length = 0;
+  resetBall();
+  state = 'ready';
+  say('Ball lost. ' + lives + (lives === 1 ? ' life' : ' lives') + ' remaining. Press Space to launch.');
+}
+
+/* ==================================================================
+   DRAW
+   ================================================================== */
+let dpr = 1;
+function resize(){
+  const r = glassEl.getBoundingClientRect();
+  if(!r.width || !r.height) return;
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+}
+new ResizeObserver(resize).observe(glassEl);
+addEventListener('resize', resize);
+
+/* ---------- a 7-segment readout, unlit segments faintly present ---------- */
+const SEG = {
+  '0':[1,1,1,1,1,1,0], '1':[0,1,1,0,0,0,0], '2':[1,1,0,1,1,0,1], '3':[1,1,1,1,0,0,1],
+  '4':[0,1,1,0,0,1,1], '5':[1,0,1,1,0,1,1], '6':[1,0,1,1,1,1,1], '7':[1,1,1,0,0,0,0],
+  '8':[1,1,1,1,1,1,1], '9':[1,1,1,1,0,1,1], ' ':[0,0,0,0,0,0,0]
+};
+function rr(x, y, w, h, r){
+  r = Math.max(0, Math.min(r, w/2, h/2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath(); ctx.fill();
+}
+function segDigit(x, y, w, h, ch, on, off){
+  const segs = SEG[ch] || SEG[' '];
+  const t = w * 0.19, g = t * 0.42, midY = y + h/2;
+  const bars = [
+    [x + t + g, y,          w - 2*(t + g), t,            ],
+    [x + w - t, y + t + g,  t,             h/2 - 2*g - t],
+    [x + w - t, midY + g,   t,             h/2 - 2*g - t],
+    [x + t + g, y + h - t,  w - 2*(t + g), t            ],
+    [x,         midY + g,   t,             h/2 - 2*g - t],
+    [x,         y + t + g,  t,             h/2 - 2*g - t],
+    [x + t + g, midY - t/2, w - 2*(t + g), t            ]
+  ];
+  for(let i = 0; i < 7; i++){
+    const b = bars[i];
+    ctx.fillStyle = segs[i] ? on : off;
+    rr(b[0], b[1], Math.max(b[2], .5), Math.max(b[3], .5), t * 0.32);
+  }
+}
+function segNumber(x, y, w, h, value, digits, on, off){
+  const s = String(Math.max(0, Math.floor(value))).padStart(digits, ' ');
+  const pitch = w * 1.26;
+  for(let i = 0; i < digits; i++){
+    segDigit(x + i * pitch, y, w, h, s[s.length - digits + i], on, off);
+  }
+}
+
+/* ---------- type ---------- */
+function text(str, x, y, size, color, weight, align, tracking){
+  ctx.save();
+  ctx.font = (weight || 700) + ' ' + size + 'px "Helvetica Neue",Helvetica,Arial,"Segoe UI",system-ui,sans-serif';
+  ctx.fillStyle = color;
+  ctx.textBaseline = 'alphabetic';
+  if(tracking){
+    const chars = [...str];
+    let total = 0;
+    for(const c of chars) total += ctx.measureText(c).width + tracking;
+    total -= tracking;
+    let cx = align === 'center' ? x - total/2 : align === 'right' ? x - total : x;
+    ctx.textAlign = 'left';
+    for(const c of chars){ ctx.fillText(c, cx, y); cx += ctx.measureText(c).width + tracking; }
+  }else{
+    ctx.textAlign = align || 'left';
+    ctx.fillText(str, x, y);
+  }
+  ctx.restore();
+}
+
+/* ---------- the overlay ground ---------- */
+function drawGround(){
+  const g = ctx.createLinearGradient(0, 0, 0, VH);
+  g.addColorStop(0,    '#0e1117');
+  g.addColorStop(0.42, '#0b0e13');
+  g.addColorStop(1,    '#080a0e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  ctx.strokeStyle = 'rgba(150,170,200,.13)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(6.5, 6.5, VW - 13, VH - 13);
+}
+
+function drawHUD(){
+  text('SCORE', 22, 22, 10.5, 'rgba(233,227,214,.52)', 700, 'left', 2.4);
+  segNumber(22, 28, 14, 24, score, 6, '#ff9d24', 'rgba(255,157,36,.10)');
+
+  const bw = 9.5, digits = 6, pitch = bw * 1.26;
+  text('BEST', VW - 22, 22, 10.5, 'rgba(233,227,214,.52)', 700, 'right', 2.4);
+  segNumber(VW - 22 - (digits - 1) * pitch - bw, 28, bw, 16.5,
+            Math.max(best, score), digits, 'rgba(255,157,36,.62)', 'rgba(255,157,36,.07)');
+
+  ctx.fillStyle = 'rgba(150,170,200,.16)';
+  ctx.fillRect(22, 62, VW - 44, 1);
+
+  text('LEVEL', 22, 80, 10, 'rgba(233,227,214,.5)', 700, 'left', 2.2);
+  text((levelIdx + 1) + '/' + LEVELS.length, 66, 80, 11.5, '#e9e3d6', 700, 'left', 1.2);
+
+  const lx = VW - 22 - 3 * 15;
+  text('BALLS', lx - 12, 80, 10, 'rgba(233,227,214,.5)', 700, 'right', 2.2);
+  for(let i = 0; i < 3; i++){
+    const on = i < Math.min(lives, 3);
+    ctx.beginPath();
+    ctx.arc(lx + i * 15 + 6, 76, 5.4, 0, 7);
+    ctx.fillStyle = on ? '#d8342a' : 'rgba(216,52,42,.16)';
+    ctx.fill();
+    if(on){
+      ctx.beginPath(); ctx.arc(lx + i * 15 + 4.2, 74.2, 1.7, 0, 7);
+      ctx.fillStyle = 'rgba(255,225,215,.85)'; ctx.fill();
+    }
+  }
+  if(lives > 3) text('+' + (lives - 3), VW - 22, 80, 11, '#e9e3d6', 700, 'right');
+}
+
+function drawBricks(){
+  for(const b of bricks){
+    const ink = b.solid ? STEEL : INK[b.max];
+
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
+    rr(b.x + 1.4, b.y + 1.8, b.w, b.h, 2.5);
+
+    ctx.fillStyle = ink;
+    rr(b.x, b.y, b.w, b.h, 2.5);
+
+    if(b.hit > 0){
+      ctx.fillStyle = 'rgba(255,255,255,' + (b.hit / 6 * 0.5).toFixed(3) + ')';
+      rr(b.x, b.y, b.w, b.h, 2.5);
+      b.hit--;
+    }
+
+    if(b.solid){
+      /* steel is hatched, so it never reads as just another colour tier */
+      ctx.save();
+      rr(b.x, b.y, b.w, b.h, 2.5); ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,.30)';
+      ctx.lineWidth = 1.6;
+      for(let k = -b.h; k < b.w; k += 7){
+        ctx.beginPath();
+        ctx.moveTo(b.x + k, b.y + b.h);
+        ctx.lineTo(b.x + k + b.h, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = 'rgba(0,0,0,.34)';
+      rr(b.x, b.y, b.w, 2.2, 1.2);
+    }else{
+      ctx.fillStyle = 'rgba(255,255,255,.28)';
+      rr(b.x + 2.5, b.y + 2, b.w - 5, 2.2, 1.1);
+      ctx.fillStyle = 'rgba(0,0,0,.30)';
+      rr(b.x + 1.5, b.y + b.h - 4, b.w - 3, 2.4, 1.2);
+    }
+
+    /* hits remaining are printed on the brick — never colour alone */
+    if(!b.solid && b.hp > 1){
+      text(String(b.hp), b.x + b.w/2, b.y + b.h/2 + 4.2, 12.5, 'rgba(8,10,14,.78)', 700, 'center', 0);
+    }
+  }
+}
+
+function drawItems(){
+  for(const it of items){
+    const c = CAPS[it.kind], x = it.x - 14, y = it.y;
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    rr(x + 1.5, y + 2, 28, 15, 7.5);
+    ctx.fillStyle = c.ink;
+    rr(x, y, 28, 15, 7.5);
+    ctx.save();
+    rr(x, y, 28, 15, 7.5); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.30)'; ctx.fillRect(x, y, 28, 5.5);
+    ctx.fillStyle = 'rgba(0,0,0,.22)';       ctx.fillRect(x, y + 12, 28, 3);
+    ctx.restore();
+    text(it.kind, x + 14, y + 11.4, 11, '#0b0d10', 700, 'center', 0);
+  }
+}
+
+function drawDebris(){
+  for(const p of parts){
+    ctx.globalAlpha = Math.min(1, Math.max(0, p.life / p.max) * 1.5);
+    ctx.fillStyle = p.ink;
+    ctx.fillRect(p.x, p.y, p.s, p.s);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBall(){
+  if(!ball) return;
+  const hot = fireTimer > 0, r = ball.r;
+
+  for(let i = 0; i < trail.length; i++){
+    const t = trail[i], f = i / trail.length;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, r * f * 0.86, 0, 7);
+    ctx.fillStyle = 'rgba(196,44,32,' + (f * f * 0.30).toFixed(3) + ')';
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, r + (hot ? 3.5 : 2.4), 0, 7);
+  ctx.fillStyle = hot ? 'rgba(255,120,20,.30)' : 'rgba(0,0,0,.45)';
+  ctx.fill();
+
+  const g = ctx.createRadialGradient(ball.x - r*.42, ball.y - r*.46, r*.12, ball.x, ball.y, r*1.06);
+  if(hot){
+    g.addColorStop(0, '#fffdf2'); g.addColorStop(.34, '#ffd23e');
+    g.addColorStop(.72, '#ff6a1a'); g.addColorStop(1, '#a02804');
+  }else{
+    g.addColorStop(0, '#ff9d8c'); g.addColorStop(.30, '#e8362a');
+    g.addColorStop(.78, '#b81f14'); g.addColorStop(1, '#6e0d07');
+  }
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, r, 0, 7);
+  ctx.fillStyle = g; ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(ball.x - r*.36, ball.y - r*.42, r*.30, r*.22, -0.5, 0, 7);
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fill();
+
+  if(hot){
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, r + 2.6 + Math.sin(tick * 0.4) * 0.7, 0, 7);
+    ctx.strokeStyle = 'rgba(255,150,40,.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+}
+
+function drawPaddle(){
+  const x = paddle.x, y = paddle.y, w = paddle.w, h = paddle.h, hot = fireTimer > 0;
+
+  ctx.fillStyle = 'rgba(0,0,0,.55)';
+  rr(x + 1.5, y + 2.5, w, h, h/2);
+
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  if(hot){
+    g.addColorStop(0, '#ffe9b0'); g.addColorStop(.30, '#ff8a2a');
+    g.addColorStop(.62, '#c93a10'); g.addColorStop(1, '#6d1a06');
+  }else{
+    g.addColorStop(0, '#f2f5f8'); g.addColorStop(.24, '#c3c9cf');
+    g.addColorStop(.52, '#7c838a'); g.addColorStop(.78, '#4b5157');
+    g.addColorStop(1, '#2a2e33');
+  }
+  ctx.fillStyle = g;
+  rr(x, y, w, h, h/2);
+
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  rr(x + 5, y + 1.6, w - 10, 1.6, 1);
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  rr(x + 5, y + h - 3, w - 10, 2.2, 1.1);
+
+  if(paddle.lit > 0){
+    ctx.globalAlpha = paddle.lit / 9 * 0.5;
+    ctx.fillStyle = hot ? '#ffd27a' : '#ffffff';
+    rr(x - 1, y - 1, w + 2, h + 2, h/2);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- overlay cards ---------- */
+function card(alpha, build){
+  ctx.fillStyle = 'rgba(6,7,10,' + alpha + ')';
+  ctx.fillRect(0, 0, VW, VH);
+  build();
+}
+function keyline(x, y, w, h){
+  ctx.strokeStyle = 'rgba(233,227,214,.30)';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  ctx.strokeStyle = 'rgba(233,227,214,.11)';
+  ctx.strokeRect(x + 5.5, y + 5.5, w - 11, h - 11);
+}
+
+function drawAttract(){
+  card(0.80, () => {
+    keyline(52, 196, VW - 104, 250);
+
+    /* the card sits over an 80% scrim, so even dim text needs a real lift:
+       these alphas are set to clear 4.5:1 against the resulting ground */
+    text('HOW TO PLAY', VW/2, 228, 12, 'rgba(233,227,214,.66)', 700, 'center', 3.4);
+
+    /* the panel already prints the controls; the tube prints the objective */
+    const rows = [
+      ['CLEAR', 'EVERY BRICK ON THE WALL'],
+      ['KEEP',  'THREE BALLS IN PLAY'],
+      ['BONUS', '+500 A LEVEL CLEARED']
+    ];
+    rows.forEach((r, i) => {
+      const y = 264 + i * 26;
+      text(r[0], 78, y, 11.5, 'rgba(233,227,214,.62)', 700, 'left', 2);
+      text(r[1], VW - 78, y, 12, '#e9e3d6', 600, 'right', 1.2);
+    });
+
+    ctx.fillStyle = 'rgba(233,227,214,.14)';
+    ctx.fillRect(78, 352, VW - 156, 1);
+
+    text('CATCH THE CAPSULES', VW/2, 376, 11, 'rgba(233,227,214,.66)', 700, 'center', 2.6);
+
+    const cw = 46, gap = 12;
+    let cx = VW/2 - (CAP_ORDER.length * cw + (CAP_ORDER.length - 1) * gap) / 2;
+    for(const k of CAP_ORDER){
+      const c = CAPS[k], cy = 392;
+      ctx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx + 1.5, cy + 2, cw * .62, 15, 7.5);
+      ctx.fillStyle = c.ink;            rr(cx, cy, cw * .62, 15, 7.5);
+      ctx.save();
+      rr(cx, cy, cw * .62, 15, 7.5); ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,.30)'; ctx.fillRect(cx, cy, cw * .62, 5.5);
+      ctx.restore();
+      text(k, cx + cw * .31, cy + 11.4, 11, '#0b0d10', 700, 'center', 0);
+      text(c.label, cx + cw * .31, cy + 29, 8.4, 'rgba(233,227,214,.68)', 700, 'center', 1.1);
+      cx += cw + gap;
+    }
+
+    const pulse = RM ? 1 : 0.62 + 0.38 * Math.sin(tick * 0.075);
+    ctx.globalAlpha = pulse;
+    text('PRESS START', VW/2, 500, 27, '#ff9d24', 700, 'center', 3.2);
+    ctx.globalAlpha = 1;
+    text('OR PRESS SPACE', VW/2, 522, 10.5, 'rgba(233,227,214,.62)', 700, 'center', 3.2);
+
+    if(best > 0){
+      text('BEST', VW/2 - 62, 570, 10, 'rgba(233,227,214,.62)', 700, 'left', 2.4);
+      segNumber(VW/2 - 26, 556, 11, 19, best, 6, 'rgba(255,157,36,.8)', 'rgba(255,157,36,.09)');
+    }
+  });
+}
+function drawHoldCard(){
+  card(0.82, () => {
+    keyline(VW/2 - 132, 250, 264, 132);
+    text('ON HOLD', VW/2, 306, 26, '#e9e3d6', 700, 'center', 3.4);
+    text('PRESS P TO RESUME', VW/2, 340, 11, 'rgba(233,227,214,.55)', 700, 'center', 2.8);
+  });
+}
+function drawLevelCard(){
+  card(0.82, () => {
+    text('LEVEL ' + (levelIdx + 1), VW/2, 286, 14, 'rgba(233,227,214,.55)', 700, 'center', 5);
+    text(LEVELS[levelIdx].name, VW/2, 336, 30, '#e9e3d6', 700, 'center', 2.2);
+    text('+500 BONUS', VW/2, 376, 12, '#ff9d24', 700, 'center', 3);
+  });
+}
+function drawEndCard(){
+  const won = (state === 'win');
+  card(0.84, () => {
+    keyline(48, 208, VW - 96, 232);
+    text(won ? 'ALL LEVELS CLEARED' : 'GAME OVER', VW/2, 262, 25,
+         won ? '#ff9d24' : '#e9e3d6', 700, 'center', 2.6);
+
+    text('SCORE', VW/2 - 70, 322, 10.5, 'rgba(233,227,214,.5)', 700, 'left', 2.4);
+    segNumber(VW/2 - 30, 304, 13, 23, score, 6, '#ff9d24', 'rgba(255,157,36,.10)');
+
+    text('BEST', VW/2 - 70, 366, 10.5, 'rgba(233,227,214,.5)', 700, 'left', 2.4);
+    segNumber(VW/2 - 30, 350, 11, 19, Math.max(best, score), 6, 'rgba(255,157,36,.7)', 'rgba(255,157,36,.08)');
+
+    const pulse = RM ? 1 : 0.62 + 0.38 * Math.sin(tick * 0.075);
+    ctx.globalAlpha = pulse;
+    text('PRESS START', VW/2, 416, 17, '#ff9d24', 700, 'center', 3);
+    ctx.globalAlpha = 1;
+  });
+}
+
+/* ---------- frame ---------- */
+function draw(){
+  ctx.setTransform(cv.width / VW, 0, 0, cv.height / VH, 0, 0);
+  ctx.clearRect(0, 0, VW, VH);
+
+  const sx = shake > 0.2 ? (Math.random() - .5) * shake : 0;
+  const sy = shake > 0.2 ? (Math.random() - .5) * shake : 0;
+  ctx.save();
+  ctx.translate(sx, sy);
+
+  drawGround();
+
+  if(state === 'attract'){
+    /* the tube shows the game dimly behind its attract card */
+    ctx.globalAlpha = 0.30;
+    drawBricks(); drawBall(); drawPaddle();
+    ctx.globalAlpha = 1;
+  }else{
+    drawBricks(); drawItems(); drawDebris(); drawBall(); drawPaddle();
+  }
+
+  drawHUD();
+
+  if(flash > 0.02){
+    ctx.fillStyle = 'rgba(255,200,120,' + (flash * 0.14).toFixed(3) + ')';
+    ctx.fillRect(0, 0, VW, VH);
+  }
+  ctx.restore();
+
+  if(state === 'attract')                       drawAttract();
+  else if(state === 'paused')                   drawHoldCard();
+  else if(state === 'card')                     drawLevelCard();
+  else if(state === 'over' || state === 'win')  drawEndCard();
+  else if(state === 'ready' && ball){
+    ctx.globalAlpha = RM ? 1 : 0.55 + 0.45 * Math.sin(tick * 0.08);
+    text('PRESS SPACE TO RELEASE', VW/2, ball.y - 40, 12, 'rgba(233,227,214,.75)', 700, 'center', 2.6);
+    ctx.globalAlpha = 1;
+  }
+
+  /* the tube's own bright rim, just inside the glass */
+  ctx.strokeStyle = 'rgba(160,180,210,.07)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, VW - 2, VH - 2);
+}
+
+/* ==================================================================
+   LOOP
+   ================================================================== */
+/* ==================================================================
+   BOOT
+   The attract screen is a real playfield seen dimly through the glass,
+   so the level has to exist before the first frame draws.
+   ================================================================== */
+buildLevel(0);
+state = 'attract';
+
+resize();
+const STEP = 1000 / 60;
+let acc = 0, last = performance.now();
+
+function frame(now){
+  const dt = Math.min(64, now - last); last = now;
+  acc += dt;
+  tick++;
+
+  let guard = 0;
+  while(acc >= STEP && guard++ < 5){
+    acc -= STEP;
+    if(state === 'card'){
+      cardTimer -= STEP;
+      if(cardTimer <= 0) state = 'ready';
+    }
+    if(state === 'playing' || state === 'ready') update();
+  }
+
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
